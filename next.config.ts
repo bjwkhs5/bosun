@@ -2,7 +2,11 @@ import type { NextConfig } from "next";
 import withSerwistInit from "@serwist/next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
+  experimental: {
+    // Going back to a tab within 30 seconds is instant. Saving anything calls
+    // router.refresh(), which clears this, so your own changes always show.
+    staleTimes: { dynamic: 30 },
+  },
 };
 
 const withSerwist = withSerwistInit({

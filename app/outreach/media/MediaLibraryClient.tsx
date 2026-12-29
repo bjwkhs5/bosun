@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { MediaAsset } from "@/lib/supabase";
 import { formatBytes } from "@/lib/media";
+import SendAssetButton from "../SendAssetButton";
 
 export default function MediaLibraryClient({ initial }: { initial: MediaAsset[] }) {
   const router = useRouter();
@@ -54,11 +55,11 @@ export default function MediaLibraryClient({ initial }: { initial: MediaAsset[] 
 
   return (
     <div className="flex flex-col gap-6">
+      <h1 className="text-2xl font-semibold tracking-tight">Cloud</h1>
       <p className="text-sm text-muted">
-        Upload files once here — your media kit, a headshot, rate card, media
-        kit — then attach any of them to individual drafts from the contact
-        page or Review & Send. JPEG, PNG, WebP, PDF, or Word docs, up to 8MB
-        each.
+        All your files in one place. Add them from your phone or your cloud
+        app, send any of them back to your cloud, or attach them to pitches.
+        JPEG, PNG, WebP, PDF, or Word docs, up to 8MB each.
       </p>
 
       <div>
@@ -69,6 +70,7 @@ export default function MediaLibraryClient({ initial }: { initial: MediaAsset[] 
           accept=".jpg,.jpeg,.png,.webp,.pdf,.doc,.docx,image/jpeg,image/png,image/webp,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
           onChange={(e) => upload(e.target.files)}
           disabled={uploading}
+          aria-label="Add files"
           className="text-sm"
         />
         {uploading && <p className="mt-2 text-sm text-muted">Uploading…</p>}
@@ -85,7 +87,7 @@ export default function MediaLibraryClient({ initial }: { initial: MediaAsset[] 
       ) : (
         <ul className="flex flex-col divide-y divide-card-border rounded-lg border border-card-border bg-card">
           {assets.map((asset) => (
-            <li key={asset.id} className="flex items-center justify-between gap-4 p-3">
+            <li key={asset.id} className="flex flex-col gap-3 p-3 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex min-w-0 items-center gap-3">
                 {asset.content_type.startsWith("image/") ? (
                   // eslint-disable-next-line @next/next/no-img-element
@@ -111,13 +113,16 @@ export default function MediaLibraryClient({ initial }: { initial: MediaAsset[] 
                   <p className="text-xs text-muted">{formatBytes(asset.size_bytes)}</p>
                 </div>
               </div>
-              <button
-                onClick={() => deleteAsset(asset.id)}
-                disabled={deletingId === asset.id}
-                className="shrink-0 rounded-md border border-red-500/30 px-3 py-1.5 text-xs text-red-600 hover:bg-red-500/10 disabled:opacity-50 dark:text-red-400"
-              >
-                {deletingId === asset.id ? "Deleting…" : "Delete"}
-              </button>
+              <div className="flex shrink-0 items-start justify-end gap-2">
+                <SendAssetButton asset={asset} />
+                <button
+                  onClick={() => deleteAsset(asset.id)}
+                  disabled={deletingId === asset.id}
+                  className="shrink-0 rounded-md border border-red-500/30 min-h-10 px-3 text-xs text-red-600 hover:bg-red-500/10 disabled:opacity-50 dark:text-red-400"
+                >
+                  {deletingId === asset.id ? "Deleting…" : "Delete"}
+                </button>
+              </div>
             </li>
           ))}
         </ul>

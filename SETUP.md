@@ -97,6 +97,29 @@ shared password gate. Existing data needs a one-time migration:
    columns down, and turns on the RLS policies that enforce isolation.
 5. Sign back in — your existing data should reappear under your account.
 
+## 6. Control Hub
+
+1. SQL Editor → New query → run [`supabase/add_deals.sql`](supabase/add_deals.sql),
+   then [`supabase/add_calendar.sql`](supabase/add_calendar.sql). They need
+   step 5 done first, only add new tables, and are safe to re-run.
+2. "Send to cloud" needs no setup: on Android it opens the share sheet, and
+   you pick your cloud app there (the app has to be installed and signed in).
+   Browsers that can't share a file download it instead.
+
+3. To show your author website's email letter signups under Contacts, add
+   these to `.env.local` and to Vercel (Settings → Environment Variables,
+   then redeploy):
+   ```
+   AUTHOR_SITE_SUPABASE_URL=<NEXT_PUBLIC_SUPABASE_URL from author-site/.env.local>
+   AUTHOR_SITE_SUPABASE_SERVICE_ROLE_KEY=<SUPABASE_SERVICE_ROLE_KEY from author-site/.env.local>
+   AUTHOR_SITE_OWNER_USER_ID=<your user id in Bosun, from step 5.3>
+   ```
+   Only the account with that user id can see the list. Never give these
+   names a `NEXT_PUBLIC_` prefix, which would publish the key.
+
+To install on Android: open the live site in Chrome → ⋮ → Add to Home
+screen → Install. It opens on the Hub.
+
 ## Running it
 
 ```

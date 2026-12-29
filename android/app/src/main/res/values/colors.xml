@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Matches app/globals.css in the web app. -->
+<resources>
+    <color name="background">#F8F7F3</color>
+    <color name="foreground">#10202E</color>
+    <color name="card">#FFFFFF</color>
+    <color name="border">#E2DDD0</color>
+    <color name="muted">#5C6A75</color>
+    <color name="accent">#0E4D64</color>
+    <bool name="light_bars">true</bool>
+</resources>

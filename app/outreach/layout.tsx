@@ -9,7 +9,7 @@ export default function OutreachLayout({
   return (
     <div className="mx-auto max-w-4xl px-6 py-8">
       <header className="mb-10 flex flex-wrap items-center justify-between gap-4 border-b border-card-border pb-5">
-        <Link href="/outreach" className="flex items-center gap-2.5">
+        <Link href="/outreach/hub" className="flex items-center gap-2.5">
           <span
             aria-hidden
             className="flex h-8 w-8 items-center justify-center rounded-full bg-accent text-base text-accent-foreground"

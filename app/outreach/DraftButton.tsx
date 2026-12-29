@@ -21,6 +21,7 @@ export default function DraftButton({ contactId }: { contactId: string }) {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Failed to generate draft");
       router.push(`/outreach/${contactId}`);
+      router.refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
       setBusy(false);

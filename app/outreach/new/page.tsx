@@ -38,6 +38,7 @@ export default function AddContactPage() {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Failed to add contact");
       router.push(`/outreach/${data.contact.id}`);
+      router.refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {

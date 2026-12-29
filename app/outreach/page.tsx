@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { type Contact } from "@/lib/supabase";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
+import ContactsTabs from "./ContactsTabs";
 import DraftButton from "./DraftButton";
 
 export const dynamic = "force-dynamic";
@@ -63,6 +64,8 @@ export default async function OutreachDashboard() {
 
   if (contacts.length === 0) {
     return (
+      <>
+      <ContactsTabs current="pitches" />
       <div className="rounded-xl border border-dashed border-card-border p-8">
         <h2 className="text-lg font-semibold tracking-tight">
           Welcome aboard. Let&apos;s land your first brand deal.
@@ -83,7 +86,7 @@ export default async function OutreachDashboard() {
             <span className="font-medium">2. Upload your media kit</span>
             <span className="text-muted"> in </span>
             <Link href="/outreach/media" className="text-accent underline underline-offset-2">
-              Media
+              Cloud
             </Link>
             <span className="text-muted"> so you can attach it to pitches.</span>
           </li>
@@ -99,6 +102,7 @@ export default async function OutreachDashboard() {
           </li>
         </ol>
       </div>
+      </>
     );
   }
 
@@ -109,6 +113,7 @@ export default async function OutreachDashboard() {
 
   return (
     <div className="flex flex-col gap-8">
+      <ContactsTabs current="pitches" />
       {Object.entries(grouped).map(([category, items]) => (
         <section key={category}>
           <h2 className="mb-3 flex items-center gap-2 text-sm font-semibold text-muted">
