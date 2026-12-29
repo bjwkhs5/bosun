@@ -4,12 +4,16 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { createBrowserSupabaseClient } from "@/lib/supabase/client";
 
-const links = [
-  { href: "/outreach", label: "Dashboard" },
+const links: { href: string; label: string; also?: string }[] = [
+  { href: "/outreach/hub", label: "Hub" },
+  { href: "/outreach/deals", label: "Deals" },
+  { href: "/outreach/calendar", label: "Calendar" },
+  { href: "/outreach/subscribers", label: "Contacts", also: "/outreach" },
+  { href: "/outreach/media", label: "Cloud" },
+  { href: "/outreach/projects", label: "Projects" },
   { href: "/outreach/profile", label: "Profile" },
   { href: "/outreach/discover", label: "Discover" },
   { href: "/outreach/new", label: "Add contact" },
-  { href: "/outreach/media", label: "Media" },
   { href: "/outreach/review", label: "Review & Send" },
 ];
 
@@ -25,10 +29,10 @@ export default function OutreachNav() {
   }
 
   return (
-    <nav className="flex flex-wrap items-center gap-1 text-sm">
+    <nav className="-mx-6 flex max-w-[100vw] items-center gap-1 overflow-x-auto px-6 text-sm whitespace-nowrap sm:mx-0 sm:flex-wrap sm:px-0">
       {links.map((link) => {
         const isActive =
-          link.href === "/outreach" ? pathname === link.href : pathname.startsWith(link.href);
+          pathname.startsWith(link.href) || pathname === link.also;
         return (
           <Link
             key={link.href}

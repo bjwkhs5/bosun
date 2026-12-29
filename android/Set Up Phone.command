@@ -1,0 +1,81 @@
+#!/bin/bash
+# Double-click on the Mac to turn a phone you own into a Bosun-only phone.
+# Guides the reset, then installs Bosun and sets up lockdown. It never erases
+# anything itself, and is safe to close and run again at any point.
+set -euo pipefail
+cd "$(dirname "$0")"
+. ./env.sh
+
+LIVE=https://bosun-horservex-holdings.vercel.app
+skip='^emulator-'
+[ "${BOSUN_TEST_EMULATOR:-}" = 1 ] && skip='^$'
+
+say() { printf '\n%s\n' "$*"; }
+stop() { say "Stopped: $*"; exit 1; }
+phone_id() { adb devices | awk -v skip="$skip" 'NR > 1 && $2 == "device" && $1 !~ skip { print $1; exit }'; }
+phone() { adb -s "$id" shell "$@" < /dev/null 2>/dev/null | tr -d '\r'; }
+wait_for_phone() {
+  until id=$(phone_id) && [ -n "$id" ] && [ "$(phone getprop sys.boot_completed)" = 1 ]; do
+    sleep "${BOSUN_POLL_SECONDS:-3}"
+  done
+}
+# Read it all first: grep -q on a live pipe can fail on long output.
+no_accounts() { local all; all=$(phone dumpsys account) && grep -q "Accounts: 0" <<< "$all"; }
+
+say "BOSUN PHONE SETUP"
+command -v adb > /dev/null || stop "the Android tools are missing. Ask Claude to reinstall them."
+
+if [ "${BOSUN_SKIP_LIVE_CHECK:-}" != 1 ]; then
+  curl -fsS -m 20 "$LIVE/manifest.webmanifest" 2>/dev/null | grep -q '"/outreach/hub"' ||
+    stop "the hub isn't live yet, so the phone would have nothing to show. Merge the pull request first. Your phone has not been changed."
+fi
+
+say "Step 1 of 4: Connect the phone
+  - Settings, About device: tap Build number seven times.
+  - Search Settings for USB debugging and turn it on.
+  - Plug the phone into this Mac, unlock it and tap Allow.
+Waiting for the phone..."
+wait_for_phone
+echo "Found: $(phone getprop ro.product.model)"
+
+owners=$(phone dpm list-owners) || true
+if echo "$owners" | grep -q "app.bosun.launcher"; then
+  say "This phone is already set up. Installing the latest Bosun instead."
+  exec ./update-phone.sh
+fi
+echo "$owners" | grep -qi "no owners" ||
+  stop "an organization manages this phone, or that couldn't be ruled out. Its IT team has to handle this. Nothing was changed."
+
+if no_accounts; then
+  say "Steps 2 and 3: skipped. This phone has no accounts signed in, so it doesn't need a reset."
+else
+  say "Step 2 of 4: Back up
+The reset ERASES everything on this phone: photos, messages, files and apps.
+Before you go on:
+  - Copy your photos and files somewhere else, and open one to check it.
+  - Move two-factor codes to another device, and test one.
+  - Write down your Google password. You need it afterwards."
+  read -r -p "Type BACKED UP when all of that is done: " answer
+  [ "$answer" = "BACKED UP" ] || stop "nothing was changed. Run this again when you're ready."
+
+  say "Step 3 of 4: Reset the phone (you do this part, on the phone)
+  a. Settings, Passwords & accounts: remove your Google account.
+  b. Search Settings for 'erase all data' and confirm. The phone restarts.
+  c. Set it up again: join Wi-Fi, but SKIP every sign-in and copy step.
+  d. Set a screen lock.
+  e. Turn on USB debugging again, plug it in and tap Allow.
+Leave this window open. It carries on by itself once the phone is ready."
+  until wait_for_phone; no_accounts; do sleep "${BOSUN_POLL_SECONDS:-3}"; done
+fi
+
+say "Step 4 of 4: Install Bosun and lock the phone to it"
+./lock-phone.sh
+
+say "FINISHED. On the phone:
+  1. Add your Google account, then install your cloud, email, VPN,
+     authenticator and Claude apps.
+  2. Press Home and sign in to Bosun.
+  3. Tap Apps, Turn on work-only mode, and tick the apps to allow.
+     Keep Settings and your browser ticked.
+  4. Unplug it and turn USB debugging off.
+To change the phone later, plug it in and tell Claude: update my phone."

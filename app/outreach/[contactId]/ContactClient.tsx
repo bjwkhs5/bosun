@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { Contact, MediaAsset, OutreachEmail } from "@/lib/supabase";
 import AttachmentPicker from "../AttachmentPicker";
@@ -146,6 +147,12 @@ export default function ContactClient({
             {contact.organization} ·{" "}
             {contact.email ?? "no email on file"}
           </p>
+          <Link
+            href={`/outreach/deals?contact=${contact.id}`}
+            className="mt-2 inline-block text-sm text-accent underline underline-offset-2"
+          >
+            Start a deal
+          </Link>
         </div>
         <button
           onClick={deleteContact}
