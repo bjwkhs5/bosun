@@ -62,7 +62,7 @@ The reset ERASES everything on this phone: photos, messages, files and apps.
 Before you go on:
   - Copy your photos and files somewhere else, and open one to check it.
   - Move two-factor codes to another device, and test one.
-  - Write down your Google password. You need it afterwards."
+  - Write down your Google password, in case the phone asks for it."
   read -r -p "Type BACKED UP when all of that is done: " answer
   [ "$answer" = "BACKED UP" ] || stop "nothing was changed. Run this again when you're ready."
 
@@ -81,10 +81,8 @@ say "Step 4 of 4: Install Bosun and lock the phone to it"
 node connect-phone.mjs || say "Bosun is installed but not connected yet. Tell Claude: connect my phone."
 
 say "FINISHED. On the phone:
-  1. Add your Google account, then install your cloud, email, VPN,
-     authenticator and Claude apps.
-  2. Press Home. Your hub is already open, with no sign-in.
-  3. Tap Apps, Turn on work-only mode, and tick the apps to allow.
-     Keep Settings and your browser ticked.
-  4. Unplug it and turn USB debugging off.
-To change the phone later, plug it in and tell Claude: update my phone."
+  1. Press Home. Your hub is already open, and nothing else shows.
+  2. Recommended: More, Settings, add a Google account. Android uses it to
+     keep Bosun's web engine secure and to find the phone if it's lost.
+  3. Unplug it and turn USB debugging off.
+To change the phone later, just tell Claude what you want."

@@ -1,5 +1,5 @@
 #!/bin/bash
-# Makes Bosun the device owner of a freshly reset phone, so work-only mode can
+# Makes Bosun the device owner of a freshly reset phone, so Bosun-only mode can
 # truly block other apps. Read "True lockdown" in README.md first.
 # This script never erases anything. The reset is done by hand, on the phone.
 set -euo pipefail
@@ -35,7 +35,8 @@ if ! grep -q "Accounts: 0" <<< "$accounts"; then
 fi
 
 echo "Phone: $(phone getprop ro.product.model)"
-echo "This gives Bosun control over which apps can open on this phone."
+echo "Every app except Bosun and Settings will vanish from this phone."
+echo "Undoing it takes this Mac (android/manage-phone.sh) or another factory reset."
 read -r -p "Type MY PHONE to confirm that you own it, not your employer: " answer
 [ "$answer" = "MY PHONE" ] || { echo "Cancelled. Nothing changed."; exit 1; }
 
@@ -44,4 +45,4 @@ phone dpm set-device-owner app.bosun.launcher/.OwnerReceiver
 phone dpm list-owners | grep -q "app.bosun.launcher" || { echo "Setup failed." >&2; exit 1; }
 phone cmd package set-home-activity app.bosun.launcher/.HomeActivity
 phone input keyevent HOME
-echo "Done. Add your accounts and apps, then turn on work-only mode in Bosun's app list."
+echo "Done. The phone now only opens Bosun."

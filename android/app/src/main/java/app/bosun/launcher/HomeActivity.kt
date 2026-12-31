@@ -45,6 +45,7 @@ class HomeActivity : Activity() {
     private val adapter = AppAdapter()
     private var allApps = emptyList<App>()
     private var showHidden = false
+    private var shownBosunOnly = false
     private var leftAt = 0L
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -57,10 +58,10 @@ class HomeActivity : Activity() {
             notConnected.visibility =
                 if (state == HubState.NOT_CONNECTED) View.VISIBLE else View.GONE
         }
-        offline = buildMessage("Can't reach Bosun. Your apps still work.")
+        offline = buildMessage("Can't reach Bosun. Check your Wi-Fi, then try again.")
         notConnected = buildMessage(
             "This phone isn't connected to Bosun.\n\nPlug it into your Mac and tell " +
-                "Claude: connect my phone.\n\nYour apps still work."
+                "Claude: connect my phone."
         )
         dock = LinearLayout(this).apply {
             setBackgroundColor(getColor(R.color.card))
@@ -83,6 +84,7 @@ class HomeActivity : Activity() {
         })
         showDock()
         getSystemService(LauncherApps::class.java).registerCallback(packageChanges)
+        UpdateJob.schedule(this)
 
         if (connectCode != null) return // onResume opens the hub with it.
         if (savedInstanceState == null || hub.restoreState(savedInstanceState) == null) {
@@ -104,9 +106,11 @@ class HomeActivity : Activity() {
             val loaded = apps.load()
             runOnUiThread {
                 // Usually nothing changed, and redrawing every icon would stutter.
-                val same = loaded.map { it.id to it.label } == allApps.map { it.id to it.label }
+                val same = loaded.map { it.id to it.label } == allApps.map { it.id to it.label } &&
+                    apps.bosunOnly == shownBosunOnly
                 if (same) return@runOnUiThread
                 allApps = loaded
+                shownBosunOnly = apps.bosunOnly
                 showDock()
                 filterApps()
                 showDrawerButtons()
@@ -130,6 +134,21 @@ class HomeActivity : Activity() {
             connectCode = null
             hub.connect(it)
         }
+        if (manageRequested) {
+            manageRequested = false
+            managing = true
+            loadApps()
+            refresh()
+            openDrawer()
+        }
+    }
+
+    private fun stopManaging() {
+        if (!managing) return
+        managing = false
+        refresh()
+        val all = allApps
+        thread { apps.enforce(all) }
     }
 
     override fun onStop() {
@@ -137,6 +156,7 @@ class HomeActivity : Activity() {
         leftAt = SystemClock.elapsedRealtime()
         CookieManager.getInstance().flush()
         closeDrawer()
+        stopManaging()
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -155,6 +175,7 @@ class HomeActivity : Activity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         closeDrawer()
+        stopManaging()
     }
 
     @Deprecated("Still the simplest correct hook for a home screen")
@@ -180,8 +201,8 @@ class HomeActivity : Activity() {
         }
         dock.addView(tile().apply {
             icon.setImageResource(R.drawable.ic_apps)
-            label.text = "Apps"
-            contentDescription = "All apps"
+            label.text = if (apps.sealed) "More" else "Apps"
+            contentDescription = if (apps.sealed) "More" else "All apps"
             setOnClickListener { openDrawer() }
         }, slot)
     }
@@ -198,11 +219,13 @@ class HomeActivity : Activity() {
                     else -> toast("The dock is full. Press and hold a dock app to remove it.")
                 }
             })
-            add((if (hidden) "Show in app list" else "Hide from app list") to {
-                apps.setHidden(app, !hidden)
-                apps.enforce(allApps)
-            })
-            app.component?.let { add("App info" to { apps.showInfo(it) }) }
+            if (!apps.bosunOnly || !apps.alwaysAllowed(app)) {
+                add((if (hidden) "Show in app list" else "Hide from app list") to {
+                    apps.setHidden(app, !hidden)
+                    apps.enforce(allApps)
+                })
+            }
+            if (!apps.sealed) app.component?.let { add("App info" to { apps.showInfo(it) }) }
         }
         AlertDialog.Builder(this)
             .setTitle(app.label)
@@ -259,11 +282,26 @@ class HomeActivity : Activity() {
                 setOnClickListener { onClick() }
             }, MATCH_PARENT, WRAP_CONTENT)
 
-        if (apps.workOnly) {
-            button("Choose work apps") { chooseWorkApps() }
-            button("Turn off work-only mode") { confirmTurnOff() }
+        // With only a handful of tiles there is nothing to search for.
+        search.visibility = if (apps.sealed) View.GONE else View.VISIBLE
+        if (apps.sealed) {
+            button("Check for updates") {
+                toast("Checking…")
+                thread {
+                    val result = Updater.check(applicationContext)
+                    runOnUiThread { toast(result) }
+                }
+            }
+        } else if (apps.bosunOnly) {
+            button("Allow another app") { chooseExtras() }
+            button("Turn off Bosun-only mode") { confirmTurnOff() }
+            if (managing) button("Done") { closeDrawer(); stopManaging() }
         } else {
-            button("Turn on work-only mode") { chooseWorkApps() }
+            button("Turn on Bosun-only mode") {
+                showHidden = false
+                apps.setBosunOnly(true, allApps)
+                refresh()
+            }
             button(if (showHidden) "Back to all apps" else "Show hidden apps") {
                 showHidden = !showHidden
                 refresh()
@@ -276,24 +314,23 @@ class HomeActivity : Activity() {
     }
 
     private fun refresh() {
+        shownBosunOnly = apps.bosunOnly
         showDock()
         filterApps()
         showDrawerButtons()
     }
 
-    private fun chooseWorkApps() {
-        val all = allApps
-        val chosen = BooleanArray(all.size) { apps.isWorkApp(all[it], all) }
+    private fun chooseExtras() {
+        val choices = allApps.filterNot(apps::alwaysAllowed)
+        val chosen = BooleanArray(choices.size) { !apps.isHidden(choices[it]) }
         AlertDialog.Builder(this)
-            .setTitle(if (apps.canLock) "Block everything except" else "Show only")
+            .setTitle("Allow besides Bosun")
             .setMultiChoiceItems(
-                // Android's own Calendar and Contacts can be in this list too.
-                all.map { if (it.path != null) "${it.label} (Bosun)" else it.label }.toTypedArray(),
+                choices.map { it.label }.toTypedArray(),
                 chosen,
             ) { _, i, on -> chosen[i] = on }
-            .setPositiveButton(if (apps.workOnly) "Save" else "Turn on") { _, _ ->
-                apps.startWorkOnly(all.filterIndexed { i, _ -> chosen[i] }, all)
-                showHidden = false
+            .setPositiveButton("Save") { _, _ ->
+                apps.allowExtras(choices.filterIndexed { i, _ -> chosen[i] }, allApps)
                 refresh()
             }
             .setNegativeButton("Cancel", null)
@@ -302,10 +339,10 @@ class HomeActivity : Activity() {
 
     private fun confirmTurnOff() {
         AlertDialog.Builder(this)
-            .setTitle("Turn off work-only mode?")
+            .setTitle("Turn off Bosun-only mode?")
             .setMessage("All your other apps will be available again.")
             .setPositiveButton("Turn off") { _, _ ->
-                apps.stopWorkOnly(allApps)
+                apps.setBosunOnly(false, allApps)
                 refresh()
             }
             .setNegativeButton("Cancel", null)
@@ -422,6 +459,11 @@ class HomeActivity : Activity() {
             text = "Try again"
             isAllCaps = false
             setOnClickListener { hub.open(HUB_PATH) }
+        }, WRAP_CONTENT, WRAP_CONTENT)
+        addView(Button(context).apply {
+            text = "Wi-Fi settings"
+            isAllCaps = false
+            setOnClickListener { startActivity(Intent(Settings.ACTION_WIFI_SETTINGS)) }
         }, WRAP_CONTENT, WRAP_CONTENT)
     }
 
