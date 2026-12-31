@@ -94,6 +94,16 @@
             </intent-filter>
         </activity>
 
+        <!-- DUMP is held by adb and the system, never by ordinary apps. -->
+        <activity
+            android:name=".ConnectActivity"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:noHistory="true"
+            android:permission="android.permission.DUMP"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.NoDisplay" />
+
         <receiver
             android:name=".OwnerReceiver"
             android:exported="true"

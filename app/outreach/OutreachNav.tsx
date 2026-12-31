@@ -1,5 +1,6 @@
 "use client";
 
+import { useSyncExternalStore } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { createBrowserSupabaseClient } from "@/lib/supabase/client";
@@ -17,9 +18,14 @@ const links: { href: string; label: string; also?: string }[] = [
   { href: "/outreach/review", label: "Review & Send" },
 ];
 
+const never = () => () => {};
+
 export default function OutreachNav() {
   const pathname = usePathname();
   const router = useRouter();
+  // The phone is connected from the Mac, so signing out there by accident
+  // would leave it stuck until it's plugged in again.
+  const onPhone = useSyncExternalStore(never, () => !!window.BosunAndroid, () => false);
 
   async function signOut() {
     const supabase = createBrowserSupabaseClient();
@@ -47,12 +53,14 @@ export default function OutreachNav() {
           </Link>
         );
       })}
-      <button
-        onClick={signOut}
-        className="rounded-full px-3 py-1.5 text-muted transition-colors hover:bg-accent-soft hover:text-foreground"
-      >
-        Sign out
-      </button>
+      {!onPhone && (
+        <button
+          onClick={signOut}
+          className="rounded-full px-3 py-1.5 text-muted transition-colors hover:bg-accent-soft hover:text-foreground"
+        >
+          Sign out
+        </button>
+      )}
     </nav>
   );
 }

@@ -34,6 +34,14 @@ const val REQUEST_PICK_FILES = 1
 @Volatile
 var filesAdded = false
 
+/** The one-time code from the Mac, waiting for the home screen to use it. */
+@Volatile
+var connectCode: String? = null
+
+enum class HubState { READY, OFFLINE, NOT_CONNECTED }
+
+private const val CONNECT_PATH = "/auth/phone"
+
 private val hubOrigin: Uri = Uri.parse(BuildConfig.BOSUN_URL)
 
 private fun isBosun(uri: Uri) =
@@ -43,7 +51,7 @@ private fun isBosun(uri: Uri) =
 @SuppressLint("SetJavaScriptEnabled", "ViewConstructor")
 class HubWebView(
     private val activity: Activity,
-    private val onConnection: (Boolean) -> Unit,
+    private val onState: (HubState) -> Unit,
 ) : WebView(activity) {
 
     private var pickedFiles: ValueCallback<Array<Uri>>? = null
@@ -80,6 +88,17 @@ class HubWebView(
         evaluateJavascript(tap) { tapped ->
             if (tapped != "true") loadUrl(BuildConfig.BOSUN_URL + path)
         }
+    }
+
+    /** Signs in with the Mac's one-time code. The site then opens the hub. */
+    fun connect(code: String) =
+        loadUrl(BuildConfig.BOSUN_URL + CONNECT_PATH, mapOf("X-Bosun-Code" to code))
+
+    /** Every Bosun page outside /outreach is for people who aren't signed in. */
+    private fun checkConnected(url: String) {
+        val path = Uri.parse(url).path.orEmpty()
+        if (path.startsWith("/outreach")) onState(HubState.READY)
+        else if (path != CONNECT_PATH) onState(HubState.NOT_CONNECTED)
     }
 
     fun isOnHub() = path() == HUB_PATH
@@ -179,12 +198,19 @@ class HubWebView(
         ) {
             if (request.isForMainFrame) {
                 failed = true
-                onConnection(false)
+                onState(HubState.OFFLINE)
             }
         }
 
         override fun onPageFinished(view: WebView, url: String) {
-            if (!failed) onConnection(true)
+            if (failed) return
+            checkConnected(url)
+            CookieManager.getInstance().flush() // Survives a sudden power-off.
+        }
+
+        // Also catches moves inside the page, which never "finish" loading.
+        override fun doUpdateVisitedHistory(view: WebView, url: String, isReload: Boolean) {
+            if (!failed) checkConnected(url)
         }
 
         // Without this, a crashed page would take the whole home screen down.
