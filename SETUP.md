@@ -120,6 +120,41 @@ shared password gate. Existing data needs a one-time migration:
 To install on Android: open the live site in Chrome → ⋮ → Add to Home
 screen → Install. It opens on the Hub.
 
+## 7. Inbox (author email in Bosun)
+
+Mail to your author address keeps going to your normal inbox. A second copy
+goes to Resend, which hands it to Bosun. Replies are sent from your author
+address. Resend's free plan covers 100 emails a day and 3,000 a month, sent
+and received together. Past that, Bosun may stop getting mail, but your
+normal inbox still does.
+
+1. Supabase → SQL Editor → New query → run
+   [`supabase/add_inbox.sql`](supabase/add_inbox.sql). Safe to re-run.
+2. resend.com → API Keys → Create → name it `bosun-inbox`, permission
+   **Full access** (a "Sending access" key can't read mail). The author site
+   keeps its own key.
+3. resend.com → Webhooks → Add → URL
+   `https://<your live Bosun site>/api/webhooks/resend`, event
+   **email.received**. Copy its signing secret (`whsec_...`).
+4. Vercel → Bosun project → Settings → Environment Variables, then redeploy:
+   ```
+   INBOX_RESEND_API_KEY=<key from step 2>
+   INBOX_RESEND_WEBHOOK_SECRET=<secret from step 3>
+   INBOX_OWNER_USER_ID=<your user id in Bosun, from step 5.3>
+   INBOX_FROM_EMAIL=Your Name <author@yourdomain.com>
+   ```
+   Only that account sees the mail and can reply. Never give these names a
+   `NEXT_PUBLIC_` prefix. The domain must be verified in Resend for sending.
+5. resend.com → Emails → Receiving → ⋮ → Receiving address. It ends in
+   `.resend.app`; any name in front works, such as `author@<id>.resend.app`.
+6. Porkbun → your domain → Email forwarding → add that address as another
+   recipient for your author address. **Keep the one that's there.**
+7. Send your author address an email from another account. It should show up
+   on the Hub within a minute or so. If it doesn't, Resend → Webhooks shows
+   what Bosun answered.
+
+Files stay with Resend until you tap Save to Cloud, so save ones you need.
+
 ## Running it
 
 ```

@@ -38,7 +38,7 @@ echo "Phone: $(phone getprop ro.product.model)"
 echo "Every app except Bosun and Settings will vanish from this phone."
 echo "Undoing it takes this Mac (android/manage-phone.sh) or another factory reset."
 read -r -p "Type MY PHONE to confirm that you own it, not your employer: " answer
-[ "$answer" = "MY PHONE" ] || { echo "Cancelled. Nothing changed."; exit 1; }
+[ "$(tr "[:lower:]" "[:upper:]" <<< "$answer")" = "MY PHONE" ] || { echo "Cancelled. Nothing changed."; exit 1; }
 
 ./update-phone.sh
 phone dpm set-device-owner app.bosun.launcher/.OwnerReceiver

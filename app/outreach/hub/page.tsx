@@ -20,7 +20,7 @@ export const dynamic = "force-dynamic";
 export default async function HubPage() {
   const supabase = await createServerSupabaseClient();
   const today = await visitorToday();
-  const [dealsResult, eventsResult, mediaResult, draftsResult] = await Promise.all([
+  const [dealsResult, eventsResult, mediaResult, draftsResult, unreadResult] = await Promise.all([
     supabase.from("deals").select("*"),
     supabase
       .from("events")
@@ -38,11 +38,19 @@ export default async function HubPage() {
       .from("outreach_emails")
       .select("id", { count: "exact", head: true })
       .eq("status", "draft"),
+    supabase
+      .from("inbox_messages")
+      .select("id, from_name, from_email, subject", { count: "exact" })
+      .is("read_at", null)
+      .order("received_at", { ascending: false })
+      .limit(3),
   ]);
 
   const open = ((dealsResult.data ?? []) as Deal[]).filter(isOpen).sort(byUrgency);
   const media = (mediaResult.data ?? []) as MediaAsset[];
   const drafts = draftsResult.count ?? 0;
+  // The Inbox page explains any problem, so the hub just leaves the section out.
+  const unread = unreadResult.data ?? [];
 
   // Deal due dates are listed under "Next up", so only events are needed here.
   const events = calendarItems((eventsResult.data ?? []) as CalendarEvent[], []);
@@ -50,6 +58,28 @@ export default async function HubPage() {
   return (
     <div className="flex flex-col gap-8">
       <h1 className="text-2xl font-semibold tracking-tight">Control Hub</h1>
+
+      {unread.length > 0 && (
+        <section>
+          <SectionHeader
+            title={`New mail (${unreadResult.count ?? unread.length})`}
+            href="/outreach/inbox"
+            link="Open inbox"
+          />
+          <ul className="divide-y divide-card-border rounded-lg border border-card-border bg-card">
+            {unread.map((m) => (
+              <li key={m.id}>
+                <Link href={`/outreach/inbox/${m.id}`} className="block p-4 hover:text-accent">
+                  <span className="block truncate font-medium">{m.from_name || m.from_email}</span>
+                  <span className="block truncate text-sm text-muted">
+                    {m.subject || "(no subject)"}
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       {dealsResult.error ? (
         <LoadError what="deals" message={dealsResult.error.message} />

@@ -7,6 +7,7 @@ import { createBrowserSupabaseClient } from "@/lib/supabase/client";
 
 const links: { href: string; label: string; also?: string }[] = [
   { href: "/outreach/hub", label: "Hub" },
+  { href: "/outreach/inbox", label: "Inbox" },
   { href: "/outreach/deals", label: "Deals" },
   { href: "/outreach/calendar", label: "Calendar" },
   { href: "/outreach/subscribers", label: "Contacts", also: "/outreach" },
