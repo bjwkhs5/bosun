@@ -55,7 +55,7 @@ else
   node connect-phone.mjs < /dev/null || stop "Bosun couldn't connect, so don't reset the phone yet. Tell Claude what it says above."
   say "Look at the phone. It should show your hub, with no sign-in page."
   read -r -p "Type IT WORKS if it does: " answer
-  [ "$answer" = "IT WORKS" ] || stop "nothing was erased. Tell Claude what the phone shows."
+  [ "$(tr "[:lower:]" "[:upper:]" <<< "$answer")" = "IT WORKS" ] || stop "nothing was erased. Tell Claude what the phone shows."
 
   say "Step 2 of 4: Back up
 The reset ERASES everything on this phone: photos, messages, files and apps.
@@ -64,7 +64,7 @@ Before you go on:
   - Move two-factor codes to another device, and test one.
   - Write down your Google password, in case the phone asks for it."
   read -r -p "Type BACKED UP when all of that is done: " answer
-  [ "$answer" = "BACKED UP" ] || stop "nothing was changed. Run this again when you're ready."
+  [ "$(tr "[:lower:]" "[:upper:]" <<< "$answer")" = "BACKED UP" ] || stop "nothing was changed. Run this again when you're ready."
 
   say "Step 3 of 4: Reset the phone (you do this part, on the phone)
   a. Settings, Passwords & accounts: remove your Google account.

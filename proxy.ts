@@ -12,6 +12,8 @@ const PUBLIC_PATHS = [
   "/reset-password",
   "/auth/callback",
   "/auth/phone",
+  // Checks Resend's signature itself.
+  "/api/webhooks/resend",
   "/manifest.webmanifest",
   "/sw.js",
   "/favicon.ico",
