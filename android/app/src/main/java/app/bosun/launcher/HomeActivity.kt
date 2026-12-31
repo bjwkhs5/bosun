@@ -37,6 +37,7 @@ class HomeActivity : Activity() {
     private lateinit var hub: HubWebView
     private lateinit var home: View
     private lateinit var offline: View
+    private lateinit var notConnected: View
     private lateinit var dock: LinearLayout
     private lateinit var drawer: LinearLayout
     private lateinit var search: EditText
@@ -49,10 +50,18 @@ class HomeActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         apps = Apps(this)
-        hub = HubWebView(this) { online ->
-            offline.visibility = if (online) View.GONE else View.VISIBLE
+        hub = HubWebView(this) { state ->
+            // Hidden, not just covered, so a sign-in page can't be used or read aloud.
+            hub.visibility = if (state == HubState.READY) View.VISIBLE else View.INVISIBLE
+            offline.visibility = if (state == HubState.OFFLINE) View.VISIBLE else View.GONE
+            notConnected.visibility =
+                if (state == HubState.NOT_CONNECTED) View.VISIBLE else View.GONE
         }
-        offline = buildOffline()
+        offline = buildMessage("Can't reach Bosun. Your apps still work.")
+        notConnected = buildMessage(
+            "This phone isn't connected to Bosun.\n\nPlug it into your Mac and tell " +
+                "Claude: connect my phone.\n\nYour apps still work."
+        )
         dock = LinearLayout(this).apply {
             setBackgroundColor(getColor(R.color.card))
             setPadding(dp(8), dp(8), dp(8), dp(8))
@@ -64,6 +73,7 @@ class HomeActivity : Activity() {
             addView(FrameLayout(context).apply {
                 addView(hub, MATCH_PARENT, MATCH_PARENT)
                 addView(offline, MATCH_PARENT, MATCH_PARENT)
+                addView(notConnected, MATCH_PARENT, MATCH_PARENT)
             }, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
             addView(dock, MATCH_PARENT, WRAP_CONTENT)
         }
@@ -74,6 +84,7 @@ class HomeActivity : Activity() {
         showDock()
         getSystemService(LauncherApps::class.java).registerCallback(packageChanges)
 
+        if (connectCode != null) return // onResume opens the hub with it.
         if (savedInstanceState == null || hub.restoreState(savedInstanceState) == null) {
             hub.open(HUB_PATH)
         }
@@ -110,6 +121,15 @@ class HomeActivity : Activity() {
         val stale = leftAt > 0 && away > REFRESH_AFTER_MS && hub.isOnHub()
         if (stale || (filesAdded && hub.showsFiles())) hub.reload()
         filesAdded = false
+    }
+
+    // Not onStart: if Bosun is already open, a new code only pauses it.
+    override fun onResume() {
+        super.onResume()
+        connectCode?.let {
+            connectCode = null
+            hub.connect(it)
+        }
     }
 
     override fun onStop() {
@@ -385,14 +405,14 @@ class HomeActivity : Activity() {
         }
     }
 
-    private fun buildOffline() = LinearLayout(this).apply {
+    private fun buildMessage(message: String) = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
         gravity = Gravity.CENTER
         visibility = View.GONE
         isClickable = true
         setBackgroundColor(getColor(R.color.background))
         addView(TextView(context).apply {
-            text = "Can't reach Bosun. Your apps still work."
+            text = message
             textSize = 16f
             gravity = Gravity.CENTER
             setTextColor(getColor(R.color.foreground))

@@ -37,6 +37,23 @@ Debugging gives an approved computer broad control of the phone, so turn it off
 when you aren't updating. If your employer manages the phone, check with them
 first. Their rules may block debugging, sideloading or changing the home app.
 
+## Connect it to your account
+
+The phone never shows a sign-in page. Setup connects it for you. To connect it
+again, plug it in and tell Claude "connect my phone", or run:
+
+```bash
+. android/env.sh && node android/connect-phone.mjs
+```
+
+This Mac makes a one-time code with the private Supabase key in `.env.local`
+and passes it over USB. The key never leaves the Mac. If Bosun has more than
+one confirmed account, add `BOSUN_PHONE_EMAIL=` to `.env.local` to pick one.
+
+Anyone who can unlock the phone can open Bosun, so **keep a screen lock on**.
+If the phone is lost, erase it with Google's Find Hub, then ask Claude to end
+Bosun's sessions in Supabase.
+
 ## Work-only mode
 
 Apps → **Turn on work-only mode**, then tick what you need. Only those apps
@@ -71,7 +88,7 @@ Android may refuse to block a few system apps, such as the Play Store.
 
 7. Now add your Google account, then install your cloud, email, VPN,
    authenticator and Claude apps.
-8. Sign in to Bosun and turn on work-only mode. Tick your VPN, authenticator,
+8. Connect Bosun to your account, as above, and turn on work-only mode. Tick your VPN, authenticator,
    browser (Projects links need it) and Settings.
 
 To undo it: Apps → Turn off work-only mode → Remove lockdown from this phone.
@@ -90,7 +107,7 @@ different key are refused until the app is uninstalled.
 1. Deploy the hub first. The app shows the live site, set in
    `app/build.gradle.kts`.
 2. Run `android/update-phone.sh`, as above.
-3. Open Bosun and sign in.
+3. Connect it to your account, as above.
 4. Press Home and choose Bosun, or go to Settings and search "default home app".
 
 To go back: Apps → Change home app, then pick the original launcher.

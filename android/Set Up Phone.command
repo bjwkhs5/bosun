@@ -6,7 +6,6 @@ set -euo pipefail
 cd "$(dirname "$0")"
 . ./env.sh
 
-LIVE=https://bosun-horservex-holdings.vercel.app
 skip='^emulator-'
 [ "${BOSUN_TEST_EMULATOR:-}" = 1 ] && skip='^$'
 
@@ -24,10 +23,11 @@ no_accounts() { local all; all=$(phone dumpsys account) && grep -q "Accounts: 0"
 
 say "BOSUN PHONE SETUP"
 command -v adb > /dev/null || stop "the Android tools are missing. Ask Claude to reinstall them."
+command -v node > /dev/null || stop "Node is missing on this Mac. Ask Claude to reinstall it."
 
 if [ "${BOSUN_SKIP_LIVE_CHECK:-}" != 1 ]; then
-  curl -fsS -m 20 "$LIVE/manifest.webmanifest" 2>/dev/null | grep -q '"/outreach/hub"' ||
-    stop "the hub isn't live yet, so the phone would have nothing to show. Merge the pull request first. Your phone has not been changed."
+  # The hub must be live and able to sign this phone in before anything is erased.
+  node connect-phone.mjs --check || stop "your phone has not been changed."
 fi
 
 say "Step 1 of 4: Connect the phone
@@ -49,6 +49,14 @@ echo "$owners" | grep -qi "no owners" ||
 if no_accounts; then
   say "Steps 2 and 3: skipped. This phone has no accounts signed in, so it doesn't need a reset."
 else
+  say "Trying Bosun on the phone before anything is erased..."
+  # Without </dev/null, adb would swallow the typed answers below.
+  ./update-phone.sh < /dev/null
+  node connect-phone.mjs < /dev/null || stop "Bosun couldn't connect, so don't reset the phone yet. Tell Claude what it says above."
+  say "Look at the phone. It should show your hub, with no sign-in page."
+  read -r -p "Type IT WORKS if it does: " answer
+  [ "$answer" = "IT WORKS" ] || stop "nothing was erased. Tell Claude what the phone shows."
+
   say "Step 2 of 4: Back up
 The reset ERASES everything on this phone: photos, messages, files and apps.
 Before you go on:
@@ -70,11 +78,12 @@ fi
 
 say "Step 4 of 4: Install Bosun and lock the phone to it"
 ./lock-phone.sh
+node connect-phone.mjs || say "Bosun is installed but not connected yet. Tell Claude: connect my phone."
 
 say "FINISHED. On the phone:
   1. Add your Google account, then install your cloud, email, VPN,
      authenticator and Claude apps.
-  2. Press Home and sign in to Bosun.
+  2. Press Home. Your hub is already open, with no sign-in.
   3. Tap Apps, Turn on work-only mode, and tick the apps to allow.
      Keep Settings and your browser ticked.
   4. Unplug it and turn USB debugging off.

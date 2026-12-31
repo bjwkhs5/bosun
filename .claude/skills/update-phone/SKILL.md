@@ -35,6 +35,13 @@ in Bosun. Author website content is in `../author-site/lib/content.ts`.
 4. Report the script's real output. Don't say the phone is updated unless
    the install printed `Success`.
 
+## Connecting it to the account
+
+The phone has no sign-in page. When the user asks to connect it, or it says it
+isn't connected, run `. android/env.sh && node android/connect-phone.mjs` with
+the phone plugged in and unlocked. It signs the phone in to the user's own
+account, so run it only when they ask, and never print or save the code.
+
 Never run `android/lock-phone.sh` or answer its ownership question for the user.
 They run it themselves, after resetting the phone by hand.
 

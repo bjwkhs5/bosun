@@ -109,7 +109,7 @@ class ShareActivity : Activity() {
         val endpoint = "${BuildConfig.BOSUN_URL}/api/outreach/media"
         val cookies = CookieManager.getInstance()
         val cookie = cookies.getCookie(endpoint)
-            ?: throw UploadException("Open Bosun and sign in first")
+            ?: throw UploadException("This phone isn't connected to Bosun")
         val boundary = "bosun-${UUID.randomUUID()}"
         val safeName = name.replace(Regex("[\"\\\\\\p{Cntrl}]"), "_")
         val head = ("--$boundary\r\n" +
@@ -139,7 +139,7 @@ class ShareActivity : Activity() {
 
             when (status) {
                 in 200..299 -> Unit
-                401 -> throw UploadException("Open Bosun and sign in first")
+                401 -> throw UploadException("This phone isn't connected to Bosun")
                 413 -> throw UploadException("$name is too large to upload")
                 else -> throw UploadException(serverMessage(http) ?: "Couldn't save $name")
             }
