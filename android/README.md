@@ -16,6 +16,20 @@ That builds the app and installs it over the old one. Sign-in, dock and hidden
 apps are kept. Changes inside the hub itself come from the website, so they
 only need a deploy.
 
+### Over the internet
+
+A phone set up as below looks for a new version about once a day, on Wi-Fi,
+while it isn't in use. **More → Check for updates** does it right away. Publish
+a version, after merging it, with:
+
+```bash
+android/publish-update.sh
+```
+
+That makes a public GitHub release. Android refuses any update that isn't
+signed with this Mac's key, so back up `~/.android/debug.keystore` somewhere
+private. Without it, a phone can only move to a new key by being set up again.
+
 ### Connect the phone (once)
 
 1. Settings → About device → tap **Build number** seven times.
@@ -54,11 +68,22 @@ Anyone who can unlock the phone can open Bosun, so **keep a screen lock on**.
 If the phone is lost, erase it with Google's Find Hub, then ask Claude to end
 Bosun's sessions in Supabase.
 
-## Work-only mode
+## Bosun-only mode
 
-Apps → **Turn on work-only mode**, then tick what you need. Only those apps
-appear, and newly installed ones stay out until you tick them. On a normal
-phone this hides apps. After the setup below, it blocks them.
+Only Bosun's own pages and Settings appear. The setup below turns this on by
+itself and makes every other app vanish, including new ones. The phone has no
+button to undo it. To allow an app or turn it off, plug the phone in and run:
+
+```bash
+android/manage-phone.sh
+```
+
+Pick what you want on the phone, then tap **Done** to lock it again. On a phone
+without the setup below, Apps → **Turn on Bosun-only mode** just hides apps.
+
+Texts and other apps' alerts don't show in this mode. Calls still ring, and
+links from the Projects page open in the phone's browser. "Send to cloud" needs
+a cloud app, so allow one if you want it.
 
 ## True lockdown
 
@@ -69,9 +94,10 @@ For a phone **you own**. If an employer owns or manages it, stop here: only
 their IT team should reset it or change its management.
 
 Android itself stays, with calls and security updates. Bosun becomes the "device
-owner": apps you don't tick can't be opened or notify you, and Home always
-returns to Bosun. Calls, the file picker and web engine are never blocked.
-Android may refuse to block a few system apps, such as the Play Store.
+owner": other apps can't be opened or notify you, and Home always
+returns to Bosun. Calls, the browser, the file picker, the Play Store and the
+web engine are never blocked, only left out of the app list.
+Android may refuse to block a few other system apps.
 
 1. **Back up.** The next steps erase photos, messages, files and two-factor
    codes. Move authenticator apps to another device first.
@@ -86,12 +112,12 @@ Android may refuse to block a few system apps, such as the Play Store.
    android/lock-phone.sh
    ```
 
-7. Now add your Google account, then install your cloud, email, VPN,
-   authenticator and Claude apps.
-8. Connect Bosun to your account, as above, and turn on work-only mode. Tick your VPN, authenticator,
-   browser (Projects links need it) and Settings.
+7. Connect Bosun to your account, as above. Nothing else needs installing.
+8. Recommended: add a Google account in Settings. Android uses it to keep the
+   web engine secure and to find the phone if it's lost.
 
-To undo it: Apps → Turn off work-only mode → Remove lockdown from this phone.
+To undo it: run `android/manage-phone.sh`, then on the phone tap Turn off
+Bosun-only mode → Remove lockdown from this phone.
 A factory reset also removes it. If a message says to contact your IT admin,
 that's Android's standard wording. On this phone the admin is Bosun.
 

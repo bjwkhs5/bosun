@@ -7,6 +7,10 @@ plugins {
 val bosunUrl = (findProperty("bosunUrl") as String?)
     ?: "https://bosun-horservex-holdings.vercel.app"
 
+// Where the phone looks for new versions. publish-update.sh puts them there.
+val updateUrl = (findProperty("updateUrl") as String?)
+    ?: "https://github.com/bjwkhs5/bosun/releases/latest/download"
+
 android {
     namespace = "app.bosun.launcher"
     compileSdk = 35
@@ -15,8 +19,10 @@ android {
         applicationId = "app.bosun.launcher"
         minSdk = 29
         targetSdk = 34
-        versionCode = 1
+        // Minutes since 1970: every build is newer than the last, as updates require.
+        versionCode = (System.currentTimeMillis() / 60_000).toInt()
         versionName = "1.0"
+        buildConfigField("String", "UPDATE_URL", "\"$updateUrl\"")
         buildConfigField("String", "BOSUN_URL", "\"$bosunUrl\"")
     }
     buildFeatures { buildConfig = true }

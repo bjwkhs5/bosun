@@ -22,6 +22,14 @@ data class App(
 
 const val DOCK_SIZE = 4
 
+/** Set by the Mac (manage-phone.sh) to ask for the lockdown controls. */
+@Volatile
+var manageRequested = false
+
+/** While true, every app is back so the user can choose which ones to allow. */
+@Volatile
+var managing = false
+
 /** Installed apps and the user's dock and hiding choices. Works offline. */
 class Apps(private val context: Context) {
     private val launcherApps = context.getSystemService(LauncherApps::class.java)
@@ -50,6 +58,8 @@ class Apps(private val context: Context) {
     }
 
     private fun bosunPages() = listOf(
+        Triple("Hub", R.drawable.ic_hub, HUB_PATH),
+        Triple("Deals", R.drawable.ic_deals, "/outreach/deals"),
         Triple("Contacts", R.drawable.ic_contacts, "/outreach/subscribers"),
         Triple("Calendar", R.drawable.ic_calendar, "/outreach/calendar"),
         Triple("Cloud", R.drawable.ic_cloud, "/outreach/media"),
@@ -67,16 +77,18 @@ class Apps(private val context: Context) {
     // Hiding only tidies the list. The app stays installed and keeps working.
 
     fun isHidden(app: App): Boolean = when {
-        workOnly -> app.id !in ids("work")
+        bosunOnly -> !alwaysAllowed(app) && app.id !in ids("extras")
         app.id in ids("hidden") -> true
         app.id in ids("shown") -> false
         else -> app.id in hiddenByDefault
     }
 
     fun setHidden(app: App, hidden: Boolean) {
-        if (workOnly) {
+        if (bosunOnly) {
             prefs.edit()
-                .putStringSet("work", if (hidden) ids("work") - app.id else ids("work") + app.id)
+                .putStringSet(
+                    "extras", if (hidden) ids("extras") - app.id else ids("extras") + app.id
+                )
                 .apply()
             return
         }
@@ -89,38 +101,37 @@ class Apps(private val context: Context) {
 
     private fun ids(key: String): Set<String> = prefs.getStringSet(key, null).orEmpty()
 
-    // Work-only mode: nothing appears unless it was chosen, so newly installed
-    // apps stay out. Where Bosun is the device owner they are blocked as well.
+    // Bosun-only mode: nothing but Bosun appears, so newly installed apps stay
+    // out too. Where Bosun is the device owner they are blocked as well, and the
+    // mode starts out on.
 
-    val workOnly: Boolean get() = prefs.getBoolean("work_only", false)
+    val bosunOnly: Boolean get() = prefs.getBoolean("bosun_only", canLock)
     val canLock: Boolean get() = lockdown.available
 
-    /** Whether an app starts out ticked in the work app picker. */
-    fun isWorkApp(app: App, all: List<App>): Boolean =
-        if (prefs.contains("work")) app.id in ids("work")
-        else app.path != null || app in dock(all) ||
-            app.component?.packageName == "com.android.settings"
+    /** Nothing on the phone itself can loosen this. Only the Mac can. */
+    val sealed: Boolean get() = canLock && bosunOnly && !managing
 
-    fun startWorkOnly(chosen: List<App>, all: List<App>) {
-        prefs.edit()
-            .putStringSet("work", chosen.map { it.id }.toSet())
-            .putBoolean("work_only", true)
-            .apply()
+    /** Settings stays, or a phone that lost Wi-Fi could never get it back. */
+    fun alwaysAllowed(app: App): Boolean =
+        app.path != null || app.component?.packageName == "com.android.settings"
+
+    fun setBosunOnly(on: Boolean, all: List<App>) {
+        prefs.edit().putBoolean("bosun_only", on).apply()
         enforce(all)
     }
 
-    fun stopWorkOnly(all: List<App>) {
-        prefs.edit().putBoolean("work_only", false).apply()
+    fun allowExtras(chosen: List<App>, all: List<App>) {
+        prefs.edit().putStringSet("extras", chosen.map { it.id }.toSet()).apply()
         enforce(all)
     }
 
     fun removeLockdown(all: List<App>) {
-        prefs.edit().putBoolean("work_only", false).apply()
+        prefs.edit().putBoolean("bosun_only", false).apply()
         lockdown.remove(packagesOf(all))
     }
 
     fun enforce(all: List<App>) {
-        if (workOnly) lockdown.lock(packagesOf(all), packagesOf(all.filterNot(::isHidden)))
+        if (bosunOnly && !managing) lockdown.lock(packagesOf(all), packagesOf(all.filterNot(::isHidden)))
         else lockdown.unlock(packagesOf(all))
     }
 
@@ -152,11 +163,13 @@ class Apps(private val context: Context) {
 
     fun dock(all: List<App>): List<App> {
         val saved = prefs.getString("apps", null)
-            ?: return defaultPackages().mapNotNull { pkg ->
+            ?: return if (bosunOnly) BOSUN_DOCK.mapNotNull { path ->
+                all.firstOrNull { it.path == path }
+            } else defaultPackages().mapNotNull { pkg ->
                 all.firstOrNull { it.component?.packageName == pkg && !isHidden(it) }
             }.distinct().take(DOCK_SIZE)
         return saved.split("\n").mapNotNull { id -> all.firstOrNull { it.id == id } }
-            .filterNot { workOnly && isHidden(it) }
+            .filterNot { bosunOnly && isHidden(it) }
     }
 
     fun saveDock(apps: List<App>) {
@@ -177,6 +190,8 @@ class Apps(private val context: Context) {
         intent.resolveActivity(context.packageManager)?.packageName
 
     private companion object {
+        val BOSUN_DOCK =
+            listOf(HUB_PATH, "/outreach/deals", "/outreach/calendar", "/outreach/subscribers")
         val HIDDEN_PACKAGES = setOf(
             "com.google.android.apps.youtube.music",
             "com.spotify.music",
